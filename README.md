@@ -1,111 +1,130 @@
-# 🎮 3D Software Renderer in Python
+# 3D Software Renderer in Python
 
-A real-time 3D software renderer built from scratch using **Python**, **Pygame**, and **NumPy** — no OpenGL, no GPU shaders, just pure math and matrix transformations.
+A 3D engine written from scratch in Python, using no OpenGL, no GPU, and no game engine. Everything — from matrix math to perspective projection — is done in pure Python/NumPy and drawn to screen via Pygame.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
-![Pygame](https://img.shields.io/badge/Pygame--CE-2.5+-green?logo=python)
-![NumPy](https://img.shields.io/badge/NumPy-1.24+-orange?logo=numpy)
+Built to actually understand how 3D rendering works at the math level, not just call a library.
 
-## ✨ Features
+---
 
-- **Perspective Projection** — Full 3D-to-2D perspective projection pipeline
-- **Camera System** — Free-flying FPS-style camera with yaw/pitch controls
-- **OBJ File Loader** — Load any Wavefront `.obj` 3D model (e.g., T-34 tank)
-- **Wireframe Rendering** — Clean wireframe polygon rendering with colored faces
-- **3D Transformations** — Translate, rotate (X/Y/Z), and scale any object
-- **World & Local Axes** — Colored XYZ axis visualization (Red=X, Green=Y, Blue=Z)
-- **Real-time FPS Counter** — Displayed in the window title bar
+## Screenshot
 
-## 🏗️ Architecture
+![T-34 tank wireframe rendered by the engine](screenshots/preview.png)
+
+*T-34 tank model rendered in wireframe. The FPS counter in the title bar is the only HUD — no overlays, no shading, purely draw calls from Pygame.*
+
+---
+
+## What it does
+
+- Loads `.obj` model files and parses vertices and faces manually
+- Transforms geometry using 4x4 homogeneous matrices (translate, rotate, scale)
+- Projects 3D points onto a 2D screen using a perspective projection matrix
+- Renders the model as a wireframe using Pygame's draw calls
+- Supports a free-roam camera with yaw and pitch
+- Includes an Axes helper (X/Y/Z lines) to visualize orientation
+
+---
+
+## Rendering Pipeline
+
+Every frame, the vertices go through this chain:
 
 ```
-3d_engin_in_python/
-├── main.py              # Entry point, game loop, OBJ loader
-├── camera.py            # Camera class with movement & rotation
-├── projection.py        # Perspective projection & screen mapping
-├── object_id.py         # Object3D base class, Axes subclass
-├── matrix_function.py   # Matrix math (translate, rotate, scale)
-└── resources/
-    └── t_34_obj.obj     # T-34 Tank 3D model
+ .obj file
+     |
+     v
+ [3D Vertices in world space]
+     |
+     |  @ camera matrix (translate + rotate)
+     v
+ [Camera space]
+     |
+     |  @ projection matrix (perspective divide)
+     v
+ [Clip space]
+     |
+     |  / w  (perspective divide)
+     v
+ [NDC space]
+     |
+     |  @ to_screen_matrix (scale to pixel coords)
+     v
+ [Screen space  ->  pg.draw.polygon()]
 ```
 
-## 🚀 Getting Started
+All matrix multiplications are done with NumPy using row-vector convention (`vertex @ matrix`), so the matrices are transposed relative to what you'd see in most textbook formulations.
 
-### Prerequisites
+---
 
-- Python 3.10+
-- pip
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/3d_engin_in_python.git
-cd 3d_engin_in_python
-
-# Create virtual environment
-python -m venv .venv
-
-# Activate (Windows)
-.\.venv\Scripts\activate
-
-# Install dependencies
-pip install pygame-ce numpy
-```
-
-### Run
-
-```bash
-python main.py
-```
-
-## 🎮 Controls
+## Controls
 
 | Key | Action |
 |-----|--------|
-| `W` | Move forward |
-| `S` | Move backward |
-| `A` | Strafe left |
-| `D` | Strafe right |
-| `Q` | Move up |
-| `E` | Move down |
-| `←` `→` | Rotate camera (yaw) |
-| `↑` `↓` | Rotate camera (pitch) |
+| `W` / `S` | Move forward / backward |
+| `A` / `D` | Strafe left / right |
+| `Q` / `E` | Move up / down |
+| Arrow keys | Rotate camera (yaw / pitch) |
+| Close window | Quit |
 
-## 🔧 How It Works
+---
 
-The rendering pipeline follows these steps:
+## Tech Stack
 
-1. **World Space** → Object vertices defined in local coordinates
-2. **Camera Space** → Transform via camera's view matrix (translate + rotate)
-3. **Clip Space** → Apply perspective projection matrix
-4. **NDC** → Perspective divide (divide by w component)
-5. **Screen Space** → Map normalized coordinates to pixel positions
+| Thing | What it's used for |
+|---|---|
+| Python 3 | Everything |
+| Pygame | Window creation, input polling, 2D draw calls |
+| NumPy | 4x4 matrix construction and batch vertex transforms |
 
-### Projection Matrix
+No OpenGL. No shaders. No external 3D library. The projection matrix and camera matrix are written by hand.
 
-Uses a standard perspective projection matrix with configurable:
-- **FOV**: 60° horizontal field of view
-- **Near plane**: 0.1
-- **Far plane**: 100
+---
 
-## 📸 Loading Custom Models
+## What this demonstrates
 
-You can load any `.obj` file by modifying `create_objects()` in `main.py`:
+- How perspective projection actually works (the math behind the frustum)
+- How homogeneous coordinates let you do translation as a matrix multiply
+- How a view/camera matrix is built from forward, right, and up vectors
+- How to parse a basic `.obj` file without a library
+- How to clip and discard vertices that fall outside the screen
 
-```python
-def create_objects(self):
-    self.camera = Camera(self, [-5, 6, -55])
-    self.projection = Projection(self)
-    self.object = self.get_object_from_file('resources/your_model.obj')
-    self.object.rotate_y(-math.pi / 4)
+Spent a fair amount of time debugging the projection matrix — specifically the `m22` element where I originally had `(FAR + NEAR) / (NEAR - NEAR)`, which caused a zero-division error. That kind of thing makes you read the derivation more carefully than any tutorial would.
+
+---
+
+## Limitations
+
+- No lighting or shading — pure wireframe only
+- No backface culling, so you can see through the model
+- No z-buffer, so face draw order is whatever NumPy gives you
+- Clipping is very basic: vertices that go out of bounds just get zeroed out, which can cause visual glitches
+- Performance is not great on dense meshes — CPU-bound by design, scales poorly with triangle count
+- The camera has no roll control
+- Only tested with a single `.obj` file (T-34 tank model)
+
+---
+
+## How to run
+
+```bash
+# Clone the repo
+git clone https://github.com/your-username/3d_engin_in_python.git
+cd 3d_engin_in_python
+
+# Install dependencies
+pip install pygame numpy
+
+# Drop your .obj file into /resources and update the filename in main.py
+# Then run
+python main.py
 ```
 
-## 🙏 Credits
+Requires Python 3.8+. Tested on Windows.
 
-- Inspired by [Coder Space](https://www.youtube.com/watch?v=M_Hx0g5vFko) — *"Let's code 3D Engine in Python from Scratch"*
-- T-34 tank model from [StanislavPetrovV/Software_3D_engine](https://github.com/StanislavPetrovV/Software_3D_engine)
+---
 
-## 📄 License
+## Why I built this
 
-This project is open source and available under the [MIT License](LICENSE).
+I wanted to understand what actually happens when a 3D point gets turned into a pixel on screen. Using Unity or PyOpenGL hides all of that. Writing it from scratch — even in Python, even slow — forced me to work through the math for real.
+
+This is a learning project. The code isn't optimized and some parts are rough around the edges, but the pipeline works and I understand every line of it.
